@@ -52,6 +52,7 @@ namespace MultiTenant.ApiCore
 
             builder.Services.AddScoped<ITenantService, TenantService>();
             builder.Services.AddScoped<IProductService, ProductService>();
+            builder.Services.AddScoped<ICategoryService, CategoryService>();
             builder.Services.AddScoped<IProductConverter, ProductConverter>();
             builder.Services.AddScoped<IIdentityService, IdentityService>();
 

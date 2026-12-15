@@ -12,20 +12,21 @@ sequenceDiagram
     participant API as MultiTenant.Api
     participant TS as TenantService
     participant DB as Tenant database
-    C->>API: GET /v1/products<br/>Tenant: alpha
+    C->>API: GET /v1/products<br/>Tenant: alpha + JWT
     API->>TS: resolve "alpha" from the Tenant header
     TS-->>API: tenant settings (connection string, provider, signing key)
-    API->>DB: ApplicationDbContext connects to alpha's database
+    API->>API: validate the JWT with alpha's key and check its tenant claim
+    API->>DB: query alpha's database, filtered to alpha's rows
     DB-->>API: rows
     API-->>C: 200 paged response
 ```
 
 1. **Resolution.** `TenantService` reads the `Tenant` request header (or the `tenant` query string for health checks) and looks the tenant up in `TenantSettings`. Unknown tenants are rejected.
-2. **Data.** `ApplicationDbContext` picks the tenant's connection string in `OnConfiguring`. A tenant with no connection string falls back to the shared default database; entities that implement `ITenantable` are stamped with the tenant ID when saved.
-3. **Identity.** Each tenant has its own signing key. Tokens are issued with the tenant ID as the key ID, and the JWT bearer handler resolves the signing key per tenant. A `Tenant` authorization policy checks that the token's tenant claim matches the request's tenant.
+2. **Data.** `ApplicationDbContext` picks the tenant's connection string in `OnConfiguring`. A tenant with no connection string falls back to the shared default database. Tenant-owned entities (`ITenantable`: products and categories) carry a `TenantId` that is stamped on insert and can't be changed afterwards, and an EF Core global query filter limits every query to the current tenant. Tenants that share a database never see each other's rows, and with no tenant the filter matches nothing.
+3. **Identity.** Each tenant has its own signing key. Tokens are issued with the tenant ID as the key ID, and the JWT bearer handler resolves the signing key per tenant. The `Tenant` authorization policy on the data endpoints checks that the token's tenant claim matches the request's tenant, so a valid token for one tenant gets `403 Forbidden` on another.
 4. **Migrations.** On start-up, EF Core migrations are applied to every tenant database.
 
-Strategies such as subdomain, query string or claims-based resolution would slot into `TenantService` without touching the rest of the code.
+Strategies such as subdomain or claims-based resolution would slot into `TenantService` without touching the rest of the code.
 
 ## Solution layout
 
@@ -34,13 +35,13 @@ Strategies such as subdomain, query string or claims-based resolution would slot
 | `MultiTenant.Api` | Controllers, request/response models and validators. `Program.cs` is a few lines because setup lives in ApiCore. |
 | `MultiTenant.ApiCore` | Reusable API plumbing: authentication, tenant authorization, API versioning, Swagger, FluentValidation, Serilog, exception handling middleware and health checks. |
 | `MultiTenant.Core` | Entities, DTOs, interfaces, settings and response envelopes (`ListResponse`, `Pagination`). |
-| `MultiTenant.Infrastructure` | EF Core `ApplicationDbContext`, migrations, and the tenant, identity and product services. |
+| `MultiTenant.Infrastructure` | EF Core `ApplicationDbContext` with tenant query filters, migrations, a design-time context factory, and the tenant, identity, category and product services. |
 | `tests/MultiTenant.UnitTests` | NUnit and Moq tests for tenant resolution. |
-| `tests/MultiTenant.IntegrationTests` | `WebApplicationFactory` tests with an in-memory database. |
+| `tests/MultiTenant.IntegrationTests` | `WebApplicationFactory` test scaffold (see "What I'd do next"). |
 
 ## Features
 
-- Per-tenant database or shared database, chosen by configuration
+- Per-tenant database or shared database, chosen by configuration, with row-level isolation in shared databases
 - Per-tenant JWT signing keys, refresh tokens and ASP.NET Core Identity
 - URL-based API versioning (`/v1/...`) with a Swagger document per version
 - Request validation with FluentValidation, returned as RFC 9110 problem details
@@ -86,21 +87,30 @@ dotnet run --project src/MultiTenant.Api --launch-profile https
 
 Swagger UI is served at the root: https://localhost:7278. Add the `Tenant` header to each request.
 
-Run the tests:
+Add a migration (the EF Core CLI is pinned in `dotnet-tools.json`):
 
 ```bash
-dotnet test
+dotnet tool restore
+dotnet ef migrations add <Name> --project src/MultiTenant.Infrastructure --startup-project src/MultiTenant.Api
+```
+
+Run the unit tests:
+
+```bash
+dotnet test tests/MultiTenant.UnitTests
 ```
 
 ## API
 
-All endpoints need a `Tenant` header.
+All endpoints need a `Tenant` header. Category and product endpoints also need a JWT issued for that tenant.
 
 | Method | Route | Description |
 |---|---|---|
 | `POST` | `/v1/identity/register` | Register a user in the tenant and return a JWT and refresh token |
 | `POST` | `/v1/identity/login` | Log in and return a JWT and refresh token |
 | `POST` | `/v1/identity/refresh` | Exchange a refresh token for a new JWT |
+| `GET` | `/v1/categories` | The tenant's categories |
+| `POST` | `/v1/categories` | Create a category |
 | `GET` | `/v1/products` | Paged list of products |
 | `GET` | `/v1/products/{id}` | A single product by its public (Hashids) ID |
 | `POST` | `/v1/products` | Create a product (name, description, rate, category ID) |
@@ -110,11 +120,16 @@ curl -k -X POST https://localhost:7278/v1/identity/register \
   -H "Tenant: alpha" -H "Content-Type: application/json" \
   -d '{"email":"jane@example.com","password":"Str0ng!Passw0rd"}'
 
-curl -k https://localhost:7278/v1/products -H "Tenant: alpha"
+curl -k -X POST https://localhost:7278/v1/categories \
+  -H "Tenant: alpha" -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
+  -d '{"name":"Tools"}'
+
+curl -k https://localhost:7278/v1/products -H "Tenant: alpha" -H "Authorization: Bearer <token>"
 ```
 
 ## What I'd do next
 
-- Add EF Core global query filters on `ITenantable` so tenants that share a database are isolated on reads as well as writes, and re-enable the `Tenant` authorization policy on the products controller.
-- Move migrations out of service registration into a start-up step (or a deployment job), which also lets the integration tests run without SQL Server.
+- Move migrations out of service registration into a start-up step (or a deployment job), so the integration tests can run against an in-memory or containerised database and cover tenant isolation end to end.
+- Scope Identity users to their tenant in shared databases, so the same email can register with two tenants independently.
+- Page products in the database rather than in memory.
 - Cache resolved tenants and load tenant settings from a store rather than configuration, so tenants can be added without a redeploy.
