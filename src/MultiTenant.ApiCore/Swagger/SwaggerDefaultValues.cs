@@ -1,14 +1,16 @@
-﻿using Microsoft.AspNetCore.Mvc.ApiExplorer;
-using Microsoft.OpenApi.Models;
+using Asp.Versioning.ApiExplorer;
+using Microsoft.AspNetCore.Mvc.ApiExplorer;
+using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace MultiTenant.ApiCore.Swagger
 {
     internal class SwaggerDefaultValues : IOperationFilter
     {
         /// <summary>
-        /// Applies the filter to the specified operation using the given context.
+        /// Applies API version metadata (deprecation, defaults, required flags) to the generated operation.
         /// </summary>
         /// <param name="operation">The operation to apply the filter to.</param>
         /// <param name="context">The current operation filter context.</param>
@@ -18,15 +20,20 @@ namespace MultiTenant.ApiCore.Swagger
         {
             var apiDescription = context.ApiDescription;
 
-            operation.Deprecated |= apiDescription.IsDeprecated();
+            operation.Deprecated |= apiDescription.IsDeprecated;
 
-
-            foreach (var responseType in context.ApiDescription.SupportedResponseTypes)
+            foreach (var responseType in apiDescription.SupportedResponseTypes)
             {
                 var responseKey = responseType.IsDefaultResponse ? "default" : responseType.StatusCode.ToString();
-                var response = operation.Responses[responseKey];
 
-                foreach (var contentType in response.Content.Keys)
+                if (operation.Responses is null
+                    || !operation.Responses.TryGetValue(responseKey, out var response)
+                    || response.Content is null)
+                {
+                    continue;
+                }
+
+                foreach (var contentType in response.Content.Keys.ToList())
                 {
                     if (!responseType.ApiResponseFormats.Any(x => x.MediaType == contentType))
                     {
@@ -35,29 +42,33 @@ namespace MultiTenant.ApiCore.Swagger
                 }
             }
 
-            if (operation.Parameters == null)
+            if (operation.Parameters is null)
             {
                 return;
             }
 
-            foreach (var parameter in operation.Parameters)
+            foreach (var parameter in operation.Parameters.OfType<OpenApiParameter>())
             {
-                var description = apiDescription.ParameterDescriptions.First(p => p.Name == parameter.Name);
+                var description = apiDescription.ParameterDescriptions.FirstOrDefault(p => p.Name == parameter.Name);
 
-                if (parameter.Description == null)
+                if (description is null)
                 {
-                    parameter.Description = description.ModelMetadata?.Description;
+                    continue;
                 }
 
-                if (parameter.Schema.Default == null && description.DefaultValue != null)
+                parameter.Description ??= description.ModelMetadata?.Description;
+
+                if (parameter.Schema is OpenApiSchema schema
+                    && schema.Default is null
+                    && description.DefaultValue is not null
+                    && description.ModelMetadata is not null)
                 {
                     var json = JsonSerializer.Serialize(description.DefaultValue, description.ModelMetadata.ModelType);
-                    parameter.Schema.Default = OpenApiAnyFactory.CreateFromJson(json);
+                    schema.Default = JsonNode.Parse(json);
                 }
 
                 parameter.Required |= description.IsRequired;
             }
         }
-
     }
 }

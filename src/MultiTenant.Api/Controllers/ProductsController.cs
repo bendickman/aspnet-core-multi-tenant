@@ -1,6 +1,7 @@
 ﻿using HashidsNet;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Asp.Versioning;
 using Microsoft.AspNetCore.Mvc;
 using MultiTenant.Api.Controllers.Requests;
 using MultiTenant.Core.Entities;

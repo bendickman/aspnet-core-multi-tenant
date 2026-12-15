@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Asp.Versioning;
+using Microsoft.AspNetCore.Mvc;
 using MultiTenant.Api.Requests;
 using MultiTenant.Api.Responses;
 using MultiTenant.Core.Interfaces;
