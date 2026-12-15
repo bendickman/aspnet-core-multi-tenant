@@ -26,6 +26,13 @@ namespace MultiTenant.Infrastructure.Services
             decimal rate,
             int categoryId)
         {
+            var categoryExists = await _context.Categories.AnyAsync(c => c.Id == categoryId);
+
+            if (!categoryExists)
+            {
+                return null;
+            }
+
             var product = new Core.Entities.Product(name, description, rate, categoryId);
 
             _context.Products.Add(product);

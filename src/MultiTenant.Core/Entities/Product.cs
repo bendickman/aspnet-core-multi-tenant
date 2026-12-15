@@ -4,8 +4,8 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace MultiTenant.Core.Entities
 {
     [Table("Product")]
-    public class Product 
-        : BaseEntity
+    public class Product
+        : BaseEntity, ITenantable
     {
         public Product(
             string name, 
@@ -29,5 +29,7 @@ namespace MultiTenant.Core.Entities
         public int CategoryId { get; set; }
 
         public Category Category { get; set; }
+
+        public string TenantId { get; set; } = string.Empty;
     }
 }

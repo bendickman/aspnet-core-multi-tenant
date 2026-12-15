@@ -1,19 +1,16 @@
-﻿using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
 namespace MultiTenant.ApiCore.Swagger
 {
-    public class AddTenantHeaderParameter 
+    public class AddTenantHeaderParameter
         : IOperationFilter
     {
         public void Apply(
-            OpenApiOperation operation, 
+            OpenApiOperation operation,
             OperationFilterContext context)
         {
-            if (operation.Parameters is null)
-            {
-                operation.Parameters = new List<OpenApiParameter>();
-            }
+            operation.Parameters ??= new List<IOpenApiParameter>();
 
             operation.Parameters.Add(new OpenApiParameter
             {
@@ -21,6 +18,7 @@ namespace MultiTenant.ApiCore.Swagger
                 In = ParameterLocation.Header,
                 Description = "The tenant for the application to run under",
                 Required = true,
+                Schema = new OpenApiSchema { Type = JsonSchemaType.String },
             });
         }
     }

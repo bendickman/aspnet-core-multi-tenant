@@ -12,7 +12,7 @@ var builder = WebApplication
     .SetupApiCore(options =>
     {
         options.ApiDetails.Name = "Multi Tenant API";
-        options.ApiDetails.Description = "API highlighting multi-tenancy in .NET 6";
+        options.ApiDetails.Description = "API highlighting multi-tenancy in .NET 10";
 
         HealthChecksSetup.Setup(options.HealthChecksBuilder);
     });

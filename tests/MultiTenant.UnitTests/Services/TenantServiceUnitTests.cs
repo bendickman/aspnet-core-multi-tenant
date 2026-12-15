@@ -25,9 +25,9 @@ namespace MultiTenant.UnitTests.Services
             var tenant = _sut.GetTenant();
 
             //Assert
-            Assert.AreEqual("Tenant1", tenant.Id);
-            Assert.AreEqual("Tenant1Name", tenant.Name);
-            Assert.AreEqual("Tenant1ConnectionString", tenant.ConnectionString);
+            Assert.That(tenant.Id, Is.EqualTo("Tenant1"));
+            Assert.That(tenant.Name, Is.EqualTo("Tenant1Name"));
+            Assert.That(tenant.ConnectionString, Is.EqualTo("Tenant1ConnectionString"));
         }
 
         [Test]
@@ -42,9 +42,9 @@ namespace MultiTenant.UnitTests.Services
             var tenant = _sut.GetTenant();
 
             //Assert
-            Assert.AreEqual("Tenant3", tenant.Id);
-            Assert.AreEqual("Tenant3Name", tenant.Name);
-            Assert.AreEqual("DefaultConnectionString", tenant.ConnectionString);
+            Assert.That(tenant.Id, Is.EqualTo("Tenant3"));
+            Assert.That(tenant.Name, Is.EqualTo("Tenant3Name"));
+            Assert.That(tenant.ConnectionString, Is.EqualTo("DefaultConnectionString"));
         }
 
         [Test]

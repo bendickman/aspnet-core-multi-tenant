@@ -31,10 +31,10 @@ namespace MultiTenant.IntegrationTests.ControllerTests
 
             var createdProduct = await ApiResponse.GetResponse<Product>(response);
 
-            Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
-            Assert.AreEqual(productRequest.Name, createdProduct.Name);
-            Assert.AreEqual(productRequest.Description, createdProduct.Description);
-            Assert.AreEqual(productRequest.Rate, createdProduct.Rate);
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+            Assert.That(createdProduct.Name, Is.EqualTo(productRequest.Name));
+            Assert.That(createdProduct.Description, Is.EqualTo(productRequest.Description));
+            Assert.That(createdProduct.Rate, Is.EqualTo(productRequest.Rate));
         }
     }
 }

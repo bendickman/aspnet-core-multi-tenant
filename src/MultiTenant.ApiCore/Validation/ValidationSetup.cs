@@ -1,4 +1,5 @@
-﻿using FluentValidation.AspNetCore;
+using FluentValidation;
+using FluentValidation.AspNetCore;
 using Microsoft.Extensions.DependencyInjection;
 using System.Reflection;
 
@@ -9,10 +10,8 @@ namespace MultiTenant.ApiCore.Validation
         public static void SetupValidation(
             this IServiceCollection services)
         {
-            services.AddFluentValidation(mvcConfig =>
-            {
-                mvcConfig.RegisterValidatorsFromAssembly(Assembly.GetEntryAssembly());
-            });
+            services.AddFluentValidationAutoValidation();
+            services.AddValidatorsFromAssembly(Assembly.GetEntryAssembly());
         }
     }
 }

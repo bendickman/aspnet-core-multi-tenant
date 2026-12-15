@@ -1,6 +1,7 @@
 ﻿using HashidsNet;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Asp.Versioning;
 using Microsoft.AspNetCore.Mvc;
 using MultiTenant.Api.Controllers.Requests;
 using MultiTenant.Core.Entities;
@@ -13,7 +14,7 @@ namespace MultiTenant.Api.Controllers
     [ApiVersion("1.0")]
     [Route("v{version:apiVersion}/products/")]
     [Produces("application/json")]
-    //[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Policy = "Tenant")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Policy = "Tenant")]
     
     public class ProductsController : ControllerBase
     {
@@ -54,7 +55,7 @@ namespace MultiTenant.Api.Controllers
         }
 
         [HttpGet]
-        [ProducesResponseType(typeof(ILogger<Core.DTOs.Product>), 200)]
+        [ProducesResponseType(typeof(ListResponse<Core.DTOs.Product>), 200)]
         [ProducesResponseType(500)]
         public async Task<IActionResult> List(
             int currentPage = 1,
@@ -83,8 +84,15 @@ namespace MultiTenant.Api.Controllers
         [ProducesResponseType(500)]
         public async Task<IActionResult> CreateAsync(CreateProductRequest request)
         {
+            var categoryIds = _hashids.Decode(request.CategoryId);
+
+            if (categoryIds.Length == 0)
+            {
+                return BadRequest();
+            }
+
             var product = await _service
-                .CreateAsync(request.Name, request.Description, request.Rate, _hashids.Decode(request.CategoryId).First());
+                .CreateAsync(request.Name, request.Description, request.Rate, categoryIds[0]);
 
             if (product is null)
             {
